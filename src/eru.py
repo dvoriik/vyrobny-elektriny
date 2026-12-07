@@ -41,10 +41,13 @@ def find_latest(tez_date=None):
     ld = min(lic, key=lambda d: (abs((d - td).days), -d.toordinal()))
     tez_page = _get(BASE + tez[td]).text
     lic_page = _get(BASE + lic[ld]).text
-    tez_file = re.search(r'href="([^"]*tez-sk-11-[^"]+\.xml)"', tez_page)
-    lic_file = re.search(r'href="([^"]*lic11[^"]+\.xml)"', lic_page)
+    # ERÚ píše název s pomlčkou i bez ní: tez-sk-11-2026-11-01.xml, tez-sk-112026-12-01.xml, lic112026-12-04-ver-1.xml
+    tez_file = re.search(r'href="([^"]*/tez-sk-11-?\d{4}-\d{2}-\d{2}[^"/]*\.xml)"', tez_page)
+    lic_file = re.search(r'href="([^"]*/lic11-?\d{4}-\d{2}-\d{2}[^"/]*\.xml)"', lic_page)
     if not tez_file or not lic_file:
-        raise RuntimeError('Na stránce datové sady chybí soubor pro skupinu 11')
+        files = lambda h: ', '.join(sorted(set(re.findall(r'href="[^"]*/([^"/]+\.(?:xml|zip|csv))"', h)))) or 'žádné'
+        raise RuntimeError('Na stránce datové sady chybí soubor pro skupinu 11 (změnil ERÚ pojmenování?). '
+                           f'TEZ {BASE + tez[td]}: {files(tez_page)}; licence {BASE + lic[ld]}: {files(lic_page)}')
     return {'tez_date': td, 'tez_url': BASE + tez_file.group(1), 'tez_page': BASE + tez[td],
             'lic_date': ld, 'lic_url': BASE + lic_file.group(1), 'lic_page': BASE + lic[ld],
             'format_note': re.sub(r'.*ke-dni-\d{8}-?', '', tez[td]) or None}
@@ -86,6 +89,8 @@ def read_tez(path):
             for c in pe.iter('TEZCadaster'):
                 d = _kids(c); d['PremiseElecId'] = p['PremiseElecId']; d['LicId'] = lid; C.append(d)
     L, P, O, C = map(pd.DataFrame, (L, P, O, C))
+    for c in ['FuelTypeId', 'FuelTypeDes', 'ElecPremiseTypeId']:
+        O[c] = O[c].fillna('') if c in O else ''
     O['OutputElec'] = pd.to_numeric(O.OutputElec, errors='coerce').fillna(0)
     O['OutputTherm'] = pd.to_numeric(O.OutputTherm, errors='coerce').fillna(0)
     return L, P, O, C
