@@ -1,19 +1,19 @@
 {
- "tez": "2026-11-01",
- "licence": "2026-10-30",
- "ruian": "2026-10-31",
- "zdroj_tez": "https://eru.gov.cz/sites/default/files/obsah/prilohy/tez-sk-11-2026-11-01.xml",
- "zdroj_licence": "https://eru.gov.cz/sites/default/files/obsah/prilohy/lic112026-10-30-ver-1.xml",
- "aktualizovano": "2026-11-11T15:08:43",
- "vyroben_v_mape": 38069,
- "vykon_MW": 22100.0,
+ "tez": "2026-12-01",
+ "licence": "2026-12-04",
+ "ruian": "2026-11-30",
+ "zdroj_tez": "https://eru.gov.cz/sites/default/files/obsah/prilohy/tez-sk-112026-12-01.xml",
+ "zdroj_licence": "https://eru.gov.cz/sites/default/files/obsah/prilohy/lic112026-12-04-ver-1.xml",
+ "aktualizovano": "2026-12-07T20:59:41",
+ "vyroben_v_mape": 38082,
+ "vykon_MW": 22110.9,
  "presnost": {
-  "definiční bod katastrálního území": 23816,
-  "definiční bod parcely": 14252,
-  "definiční bod obce (podle názvu obce a okresu)": 5
+  "definiční bod katastrálního území": 23802,
+  "definiční bod parcely": 14280,
+  "definiční bod obce (podle názvu obce a okresu)": 6
  },
  "kontroly": {
   "okres v TEZ neodpovídá RÚIAN (obec nejspíš změnila okres)": 472,
-  "k ověření: katastr je >20 km od obce uvedené v TEZ": 21
+  "k ověření: katastr je >20 km od obce uvedené v TEZ": 20
  }
 }
