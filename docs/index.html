@@ -222,9 +222,9 @@ body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px
       <p class="note">Každý snímek ukazuje výrobny zaregistrované do daného roku. Výrazně jsou ty, které v tom roce přibyly. Výrobny firem stojí na parcele, výrobny fyzických osob jsou sečtené po katastrech.</p>
     </div>
     <div class="pvgrid">
-      <div class="mapbox pvbox"><canvas id="vyr-pv" role="img" aria-label="Animovaná mapa fotovoltaik podle roku registrace"></canvas><div class="pvyear"><b id="vyr-pvy">2026</b><span id="vyr-pvadd"></span></div></div>
+      <div class="mapbox pvbox"><canvas id="vyr-pv" role="img" aria-label="Animovaná mapa fotovoltaik podle roku registrace"></canvas><div class="pvyear"><b id="vyr-pvy"></b><span id="vyr-pvadd"></span></div></div>
       <div class="pvside">
-        <div class="player"><button class="play" id="vyr-pvplay" aria-label="Přehrát">▶</button><input type="range" id="vyr-pvrange" min="2007" max="2026" step="1" value="2026" aria-label="Rok"></div>
+        <div class="player"><button class="play" id="vyr-pvplay" aria-label="Přehrát">▶</button><input type="range" id="vyr-pvrange" min="2007" max="2030" step="1" value="2030" aria-label="Rok"></div>
         <div class="pvstats">
           <div><small>Celkem do roku</small><b id="vyr-pvcum"></b><small id="vyr-pvcumn"></small></div>
           <div><small>Přibylo v roce</small><b id="vyr-pvnew"></b><small id="vyr-pvnewn"></small></div>
@@ -427,9 +427,11 @@ new ResizeObserver(()=>resize()).observe(box);
 if(document.fonts) document.fonts.ready.then(draw);
 aggregate(); legend(); updatePanel(); renderTable(); resize();
 /* ---------- vývoj v čase ---------- */
-const Y0=2002,Y1=2026,YEARS=d3.range(Y0,Y1+1),ORDER=[5,4,3,1,2,0];
+/* poslední rok = rok dat ERÚ (nic napevno, ať graf přežije přelom roku); výrobny s datem v budoucnu spadnou do posledního roku */
+const Y0=2002,Y1=+DATA.meta.tez.slice(0,4)||new Date().getFullYear(),YEARS=d3.range(Y0,Y1+1),ORDER=[5,4,3,1,2,0];
+const yTicks=(a,b,step)=>{const t=[a]; for(let y=b;y>a+step/2;y-=step) t.splice(1,0,y); return t};
 const addByYear=YEARS.map(()=>[0,0,0,0,0,0]);
-for(let i=0;i<NP;i++){ const y=Math.max(Y0,2000+P.yr[i]); addByYear[y-Y0][P.g[i]]+=P.w[i] }
+for(let i=0;i<NP;i++){ const y=Math.min(Y1,Math.max(Y0,2000+P.yr[i])); addByYear[y-Y0][P.g[i]]+=P.w[i] }
 const cumRows=[]; {let run=[0,0,0,0,0,0]; YEARS.forEach((y,j)=>{ run=run.map((v,g)=>v+addByYear[j][g]); const r={year:y}; for(let g=0;g<6;g++) r['g'+g]=run[g]/1e6; cumRows.push(r) })}
 document.getElementById('vyr-cumleg').innerHTML=[...ORDER].reverse().map(g=>`<span><i style="background:var(--g${g})"></i>${GROUPS[g].l}</span>`).join('');
 const fGW=v=>v>=1?v.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' GW':Math.round(v*1000).toLocaleString('cs-CZ')+' MW';
@@ -440,10 +442,10 @@ function drawCum(){
   const st_=d3.stack().keys(ORDER.map(g=>'g'+g))(cumRows);
   const ymax=d3.max(cumRows,r=>ORDER.reduce((a,g)=>a+r['g'+g],0));
   const y=d3.scaleLinear().domain([0,Math.ceil(ymax/5)*5]).range([h-m.b,m.t]);
-  const svg=d3.select(el).html('').append('svg').attr('width',w).attr('height',h).attr('role','img').attr('aria-label','Kumulativní instalovaný výkon podle typu zdroje 2002–2026');
+  const svg=d3.select(el).html('').append('svg').attr('width',w).attr('height',h).attr('role','img').attr('aria-label',`Kumulativní instalovaný výkon podle typu zdroje ${Y0}–${Y1}`);
   svg.append('g').selectAll('line').data(y.ticks(5)).join('line').attr('x1',m.l).attr('x2',w-m.r).attr('y1',d=>y(d)).attr('y2',d=>y(d)).attr('stroke',C.line);
   svg.append('g').selectAll('text').data(y.ticks(5)).join('text').attr('x',m.l-8).attr('y',d=>y(d)).attr('dy','0.32em').attr('text-anchor','end').text(d=>d+' GW');
-  const xt=w<520?[2002,2010,2018,2026]:[2002,2006,2010,2014,2018,2022,2026];
+  const xt=yTicks(Y0,Y1,w<520?8:4);
   svg.append('g').selectAll('text').data(xt).join('text').attr('x',d=>x(d)).attr('y',h-8).attr('text-anchor',(d,i)=>i===0?'start':i===xt.length-1?'end':'middle').text(d=>d===Y0?'do 2002':d);
   const area=d3.area().x(d=>x(d.data.year)).y0(d=>y(d[0])).y1(d=>y(d[1])).curve(d3.curveMonotoneX);
   svg.append('g').selectAll('path').data(st_).join('path').attr('d',area).attr('fill',(d,i)=>C.g[ORDER[i]]).attr('stroke',C.surface).attr('stroke-width',1.5);
@@ -460,7 +462,8 @@ function drawCum(){
 /* ---------- animovaná mapa FVE ---------- */
 const PV0=2007, PVYEARS=d3.range(PV0,Y1+1);
 const pvIdx=[]; for(let i=0;i<NP;i++) if(P.g[i]===0) pvIdx.push(i);
-const pvY=i=>Math.max(PV0,2000+P.yr[i]);
+const pvY=i=>Math.min(Y1,Math.max(PV0,2000+P.yr[i]));
+{const r=document.getElementById('vyr-pvrange'); r.min=PV0; r.max=Y1; r.value=Y1;}
 const pvAdd=PVYEARS.map(()=>({w:0,c:0})); for(const i of pvIdx){ const a=pvAdd[pvY(i)-PV0]; a.w+=P.w[i]; a.c++ }
 const pvCanvas=document.getElementById('vyr-pv'),pctx=pvCanvas.getContext('2d'),pvBox=pvCanvas.parentElement;
 const proj2=d3.geoConicConformal().parallels([49.1,50.6]).rotate([-15.5,0]); const path2=d3.geoPath(proj2,pctx);
@@ -501,7 +504,7 @@ function drawPvBars(){ const el=document.getElementById('vyr-pvbars'); const w=e
     .on('click',(e,d)=>{stopPv();pvYear=d;pvRender()}).append('title').text(d=>`${d}: ${fmtMW(pvAdd[d-PV0].w)}`);
   const peak=PVYEARS.reduce((a,b)=>pvAdd[b-PV0].w>pvAdd[a-PV0].w?b:a,PV0);
   svg.append('text').attr('x',x(peak)+x.bandwidth()/2).attr('y',y(pvAdd[peak-PV0].w/1000)-4).attr('text-anchor','middle').text(Math.round(pvAdd[peak-PV0].w/1000).toLocaleString('cs-CZ'));
-  [PV0,2016,Y1].forEach((d,i)=>svg.append('text').attr('x',x(d)+x.bandwidth()/2).attr('y',h-6).attr('text-anchor',i===0?'start':i===2?'end':'middle').text(d===PV0?'≤'+PV0:d)) }
+  [PV0,Math.round((PV0+Y1)/2),Y1].forEach((d,i)=>svg.append('text').attr('x',x(d)+x.bandwidth()/2).attr('y',h-6).attr('text-anchor',i===0?'start':i===2?'end':'middle').text(d===PV0?'≤'+PV0:d)) }
 const playBtn=document.getElementById('vyr-pvplay');
 function stopPv(){ if(pvTimer){clearInterval(pvTimer);pvTimer=null} playBtn.textContent='▶'; playBtn.setAttribute('aria-label','Přehrát') }
 playBtn.onclick=()=>{ if(pvTimer){stopPv();return} if(pvYear>=Y1) pvYear=PV0; pvRender(); playBtn.textContent='❚❚'; playBtn.setAttribute('aria-label','Pozastavit');
