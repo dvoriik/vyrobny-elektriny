@@ -58,10 +58,31 @@ jobs:
             git log -1 --oneline origin/main | grep -q "Data ERÚ" || { echo "Push selhal"; exit 1; }
             echo "changed=true" >> "$GITHUB_ENV"
           fi
-      - if: env.changed == 'true' || github.event_name != 'schedule'
+      # Balíček stránky má v každém pokusu vlastní jméno: při opakování běhu (Re-run) by jinak
+      # v běhu byly dva balíčky 'github-pages' a nasazení by je odmítlo.
+      - name: Balíček stránky
+        if: env.changed == 'true' || github.event_name != 'schedule'
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
-      - if: env.changed == 'true' || github.event_name != 'schedule'
+          name: github-pages-${{ github.run_attempt }}
+      # GitHub občas nově nahraný balíček hned nevidí ("Found 0 artifact(s)"): krátce počkat a při chybě zkusit znovu.
+      - name: Počkat na zpracování balíčku
+        if: env.changed == 'true' || github.event_name != 'schedule'
+        run: sleep 20
+      - name: Nasazení stránky
         id: deploy
+        if: env.changed == 'true' || github.event_name != 'schedule'
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Nasazení stránky, druhý pokus
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - name: Nasazení stránky (opakování)
+        id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
